@@ -3,9 +3,9 @@ class Airtraffic < Formula
   homepage "https://github.com/uvniche/airtraffic"
   url "https://github.com/uvniche/airtraffic/releases/download/rolling/airtraffic-macos-universal.tar.gz"
   version "1.0.0"
-  sha256 "92fab00f9f0d485623f5d0026bbcd3c79e1f1e9622cec34f19a8aadf209116e0"
+  sha256 "b56f0fba73c39a010dc67e01eeb117fd3e24be02aab98baa7346bd129562f7f0"
   license "MIT"
-  revision 7
+  revision 8
 
   depends_on macos: :ventura
 
