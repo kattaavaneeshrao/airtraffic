@@ -184,65 +184,17 @@ extension Airtraffic {
         let resolver = AppNameResolver()
         var state = AirtrafficState.load() ?? AirtrafficState.empty(now: Date())
         state.collectorStart = Date()
-
-        if state.monthStart == nil {
-            let now = Date()
-            let calendar = Calendar.current
-            let midnight = calendar.startOfDay(for: now)
-            state.monthStart = calendar.date(from: calendar.dateComponents([.year, .month], from: now)) ?? midnight
-            state.monthByApp = [:]
-        }
+        var previousSampleStart: Date?
 
         while true {
             autoreleasepool {
                 do {
                     state.reloadMutableConfig()
+                    let sampleStart = Date()
                     let rows = try nettop.sample()
                     guard !rows.isEmpty else { return }
-                    let byApp = aggregateByApp(rows, resolver: resolver)
-                    let now = Date()
-
-                    if !Calendar.current.isDate(now, inSameDayAs: state.todayStart) {
-                        state.resetToday(now: now)
-                    }
-
-                    if let monthStart = state.monthStart,
-                       !Calendar.current.isDate(now, equalTo: monthStart, toGranularity: .month) {
-                        let calendar = Calendar.current
-                        let midnight = calendar.startOfDay(for: now)
-                        state.monthStart = calendar.date(from: calendar.dateComponents([.year, .month], from: now)) ?? midnight
-                        state.monthByApp = [:]
-                    }
-
-                    for row in byApp {
-                        let key = row.name
-                        let previous = state.lastSnapshot[key] ?? AppUsage(bytesIn: 0, bytesOut: 0)
-                        // If per-process counters reset/restart, treat current sample as new baseline traffic
-                        // (same behavior as `live`) instead of dropping the app from cumulative views.
-                        let dIn = row.bytesIn >= previous.bytesIn ? row.bytesIn - previous.bytesIn : row.bytesIn
-                        let dOut = row.bytesOut >= previous.bytesOut ? row.bytesOut - previous.bytesOut : row.bytesOut
-                        state.lastSnapshot[key] = AppUsage(bytesIn: row.bytesIn, bytesOut: row.bytesOut)
-                        if dIn == 0 && dOut == 0 { continue }
-
-                        var todayUsage = state.todayByApp[key] ?? AppUsage(bytesIn: 0, bytesOut: 0)
-                        todayUsage.bytesIn &+= dIn
-                        todayUsage.bytesOut &+= dOut
-                        state.todayByApp[key] = todayUsage
-
-                        var monthUsage = state.monthByApp[key] ?? AppUsage(bytesIn: 0, bytesOut: 0)
-                        monthUsage.bytesIn &+= dIn
-                        monthUsage.bytesOut &+= dOut
-                        state.monthByApp[key] = monthUsage
-
-                        if let sinceStart = state.sinceStart, now >= sinceStart {
-                            var sinceUsage = state.sinceByApp[key] ?? AppUsage(bytesIn: 0, bytesOut: 0)
-                            sinceUsage.bytesIn &+= dIn
-                            sinceUsage.bytesOut &+= dOut
-                            state.sinceByApp[key] = sinceUsage
-                        }
-                    }
-
-                    state.lastUpdate = now
+                    state.recordSample(rows, previousSampleStart: previousSampleStart, now: Date(), resolver: resolver)
+                    previousSampleStart = sampleStart
                     state.persist()
 
                     for (app, cap) in state.limits {

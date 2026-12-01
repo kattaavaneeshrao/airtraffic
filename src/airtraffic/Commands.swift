@@ -112,13 +112,12 @@ struct TodayCommand {
             emptyMessage: "No data recorded for today yet."
         ) {
             guard let state = AirtrafficState.load() else { return nil }
-            let now = Date()
-            guard Calendar.current.isDate(now, inSameDayAs: state.todayStart),
-                  !state.todayByApp.isEmpty else { return nil }
-            let apps = state.todayByApp
+            let usage = state.todayUsage(at: Date())
+            guard !usage.isEmpty else { return nil }
+            let apps = usage
                 .map { (name: $0.key, bytesIn: $0.value.bytesIn, bytesOut: $0.value.bytesOut) }
                 .sorted { ($0.bytesIn + $0.bytesOut) > ($1.bytesIn + $1.bytesOut) }
-            return ("AirTraffic - Today (since \(displayFormatter.string(from: state.collectorStart)))", apps)
+            return ("AirTraffic - Today (since \(displayFormatter.string(from: state.todayStart)))", apps)
         }
     }
 }
@@ -220,7 +219,7 @@ struct ExportCommand {
             data = state.sinceByApp
             label = "since"
         default:
-            data = state.todayByApp
+            data = state.todayUsage(at: Date())
             label = "today"
         }
 
@@ -325,7 +324,7 @@ struct LimitCommand {
 
     private func maybeNotifyImmediatelyForTotalLimit(_ state: inout AirtrafficState) {
         guard let cap = state.totalLimit else { return }
-        let used = state.todayByApp.values.reduce(UInt64(0)) { $0 + $1.bytesIn + $1.bytesOut }
+        let used = state.todayUsage(at: Date()).values.reduce(UInt64(0)) { $0 + $1.bytesIn + $1.bytesOut }
         guard used >= cap else { return }
         Airtraffic.sendLimitNotification(
             title: "Daily data limit reached",
@@ -335,7 +334,7 @@ struct LimitCommand {
     }
 
     private func maybeNotifyImmediatelyForPerAppLimit(_ state: inout AirtrafficState, appName: String, cap: UInt64) {
-        let usage = state.todayByApp[appName]
+        let usage = state.todayUsage(at: Date())[appName]
         let used = (usage?.bytesIn ?? 0) + (usage?.bytesOut ?? 0)
         guard used >= cap else { return }
         Airtraffic.sendLimitNotification(
@@ -371,9 +370,10 @@ struct LimitsCommand {
             return
         }
 
+        let todayUsage = state.todayUsage(at: Date())
         if hasTotal {
             let cap = state.totalLimit!
-            let used = state.todayByApp.values.reduce(UInt64(0)) { $0 + $1.bytesIn + $1.bytesOut }
+            let used = todayUsage.values.reduce(UInt64(0)) { $0 + $1.bytesIn + $1.bytesOut }
             let pct = min(100, Int(Double(used) / Double(cap) * 100))
             let status = used >= cap ? " EXCEEDED" : ""
             print("Overall:  \(formatBytesLimit(used)) / \(formatBytesLimit(cap))  (\(pct)%)\(status)")
@@ -383,7 +383,7 @@ struct LimitsCommand {
             if hasTotal { print("") }
             let sorted = state.limits.sorted { $0.key < $1.key }
             for (app, cap) in sorted {
-                let usage = state.todayByApp[app]
+                let usage = todayUsage[app]
                 let used = (usage?.bytesIn ?? 0) + (usage?.bytesOut ?? 0)
                 let pct = min(100, Int(Double(used) / Double(cap) * 100))
                 let status = used >= cap ? " EXCEEDED" : ""

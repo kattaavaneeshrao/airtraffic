@@ -5,6 +5,7 @@ struct AirtrafficState: Codable {
     var lastUpdate: Date
     var todayStart: Date
     var todayByApp: [String: AppUsage]
+    var todayUsesProcessDeltas: Bool?
     var lastSnapshot: [String: AppUsage]
     var monthStart: Date?
     var monthByApp: [String: AppUsage] = [:]
@@ -20,14 +21,15 @@ struct AirtrafficState: Codable {
     var notifiedLimits: Set<String> = []
 
     static func empty(now: Date) -> AirtrafficState {
-        let calendar = Calendar.current
+        let calendar = Calendar.autoupdatingCurrent
         let midnight = calendar.startOfDay(for: now)
-        let monthStart = calendar.date(from: calendar.dateComponents([.year, .month], from: now)) ?? midnight
+        let monthStart = calendar.dateInterval(of: .month, for: now)?.start ?? midnight
         return AirtrafficState(
             collectorStart: now,
             lastUpdate: now,
             todayStart: midnight,
             todayByApp: [:],
+            todayUsesProcessDeltas: true,
             lastSnapshot: [:],
             monthStart: monthStart,
             monthByApp: [:],
@@ -36,11 +38,65 @@ struct AirtrafficState: Codable {
         )
     }
 
-    mutating func resetToday(now: Date) {
-        let calendar = Calendar.current
-        todayStart = calendar.startOfDay(for: now)
-        todayByApp = [:]
-        notifiedLimits = []
+    func todayUsage(at now: Date) -> [String: AppUsage] {
+        guard todayUsesProcessDeltas == true,
+              todayStart == Calendar.autoupdatingCurrent.startOfDay(for: now) else { return [:] }
+        return todayByApp
+    }
+
+    mutating func recordSample(
+        _ rows: [(name: String, pid: Int32, bytesIn: UInt64, bytesOut: UInt64)],
+        previousSampleStart: Date?,
+        now: Date,
+        resolver: AppNameResolver
+    ) {
+        let calendar = Calendar.autoupdatingCurrent
+        let midnight = calendar.startOfDay(for: now)
+        // Legacy daily totals cannot be corrected because the state stores only sums.
+        if todayUsesProcessDeltas != true || todayStart != midnight {
+            todayStart = midnight
+            todayByApp = [:]
+            todayUsesProcessDeltas = true
+            notifiedLimits = []
+        }
+
+        let currentMonth = calendar.dateInterval(of: .month, for: now)?.start ?? midnight
+        if monthStart != currentMonth {
+            monthStart = currentMonth
+            monthByApp = [:]
+        }
+
+        // nettop's process names include the PID. Take deltas before grouping helpers by app.
+        var snapshot: [String: AppUsage] = [:]
+        let deltas = rows.compactMap { row -> (name: String, pid: Int32, bytesIn: UInt64, bytesOut: UInt64)? in
+            guard snapshot[row.name] == nil else { return nil }
+            snapshot[row.name] = AppUsage(bytesIn: row.bytesIn, bytesOut: row.bytesOut)
+            guard let previous = lastSnapshot[row.name] else { return nil }
+            let bytesIn = row.bytesIn >= previous.bytesIn ? row.bytesIn - previous.bytesIn : 0
+            let bytesOut = row.bytesOut >= previous.bytesOut ? row.bytesOut - previous.bytesOut : 0
+            guard bytesIn > 0 || bytesOut > 0 else { return nil }
+            return (row.name, row.pid, bytesIn, bytesOut)
+        }
+        lastSnapshot = snapshot
+        lastUpdate = now
+
+        // A sample pair that straddles a period boundary cannot be split reliably.
+        guard let previousSampleStart, previousSampleStart <= now else { return }
+        let countsForToday = previousSampleStart >= midnight
+        let countsForMonth = previousSampleStart >= currentMonth
+        let countsForSince = sinceStart.map { previousSampleStart >= $0 } ?? false
+
+        for row in Airtraffic.aggregateByApp(deltas, resolver: resolver) {
+            if countsForToday {
+                todayByApp[row.name, default: AppUsage()].add(bytesIn: row.bytesIn, bytesOut: row.bytesOut)
+            }
+            if countsForMonth {
+                monthByApp[row.name, default: AppUsage()].add(bytesIn: row.bytesIn, bytesOut: row.bytesOut)
+            }
+            if countsForSince {
+                sinceByApp[row.name, default: AppUsage()].add(bytesIn: row.bytesIn, bytesOut: row.bytesOut)
+            }
+        }
     }
 
     static func stateURL() -> URL {
@@ -81,8 +137,13 @@ struct AirtrafficState: Codable {
 }
 
 struct AppUsage: Codable {
-    var bytesIn: UInt64
-    var bytesOut: UInt64
+    var bytesIn: UInt64 = 0
+    var bytesOut: UInt64 = 0
+
+    mutating func add(bytesIn: UInt64, bytesOut: UInt64) {
+        self.bytesIn += bytesIn
+        self.bytesOut += bytesOut
+    }
 }
 
 /// Installs a LaunchAgent so the collector runs automatically at login.
