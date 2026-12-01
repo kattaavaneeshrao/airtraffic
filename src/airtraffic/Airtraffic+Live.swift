@@ -64,13 +64,16 @@ extension Airtraffic {
         let titleRows = (title.count - 1) / terminalCols + 1
         let tableLineRows = (tableWidth - 1) / terminalCols + 1
         // The column header, two dividers, and totals all span the table width.
-        let availableRows = terminalRows - titleRows - 4 * tableLineRows - 1
+        // Reserve a row each for the page count and controls.
+        let availableRows = terminalRows - titleRows - 4 * tableLineRows - 2
         let pageSize = max(1, availableRows / tableLineRows)
         let totalPages = itemCount == 0 ? 1 : (itemCount - 1) / pageSize + 1
         currentPage = min(currentPage, totalPages - 1)
         let start = currentPage * pageSize
-        let footer = "Page \(currentPage + 1)/\(totalPages)  ←/→ Page  Esc Exit"
-        return (start..<min(start + pageSize, itemCount), String(footer.prefix(terminalCols)))
+        let pageCount = "Page \(currentPage + 1)/\(totalPages)"
+        let controls = "Controls: → - Next, ← - Previous, Esc - Exit"
+        let footer = "\(pageCount.prefix(terminalCols))\n\(controls.prefix(terminalCols))"
+        return (start..<min(start + pageSize, itemCount), footer)
     }
 
     static func runLiveCommand(interval: TimeInterval, once: Bool) async {
