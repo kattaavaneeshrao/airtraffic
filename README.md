@@ -19,16 +19,6 @@ brew tap kattaavaneeshrao/airtraffic https://github.com/kattaavaneeshrao/airtraf
 brew install kattaavaneeshrao/airtraffic/airtraffic
 ```
 
-If you installed AirTraffic from the old `uvniche/airtraffic` tap, switch taps once. Removing the Homebrew package preserves your AirTraffic history and limits.
-
-```bash
-brew trust https://github.com/kattaavaneeshrao/airtraffic
-brew tap kattaavaneeshrao/airtraffic https://github.com/kattaavaneeshrao/airtraffic
-brew uninstall uvniche/airtraffic/airtraffic
-brew untap uvniche/airtraffic
-brew install kattaavaneeshrao/airtraffic/airtraffic
-```
-
 ## Update
 
 ```bash
