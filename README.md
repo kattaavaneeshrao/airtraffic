@@ -14,15 +14,25 @@ A macOS network CLI app that tracks per-app data usage, maintains a persistent h
 ## Install
 
 ```bash
-brew trust https://github.com/uvniche/airtraffic
-brew tap uvniche/airtraffic https://github.com/uvniche/airtraffic
-brew install uvniche/airtraffic/airtraffic
+brew trust https://github.com/kattaavaneeshrao/airtraffic
+brew tap kattaavaneeshrao/airtraffic https://github.com/kattaavaneeshrao/airtraffic
+brew install kattaavaneeshrao/airtraffic/airtraffic
+```
+
+If you installed AirTraffic from the old `uvniche/airtraffic` tap, switch taps once. Removing the Homebrew package preserves your AirTraffic history and limits.
+
+```bash
+brew trust https://github.com/kattaavaneeshrao/airtraffic
+brew tap kattaavaneeshrao/airtraffic https://github.com/kattaavaneeshrao/airtraffic
+brew uninstall uvniche/airtraffic/airtraffic
+brew untap uvniche/airtraffic
+brew install kattaavaneeshrao/airtraffic/airtraffic
 ```
 
 ## Update
 
 ```bash
-brew upgrade uvniche/airtraffic/airtraffic
+brew upgrade kattaavaneeshrao/airtraffic/airtraffic
 ```
 
 ## Run
@@ -72,8 +82,8 @@ airtraffic uninstall
 Remove the Homebrew package:
 
 ```bash
-brew uninstall airtraffic
-brew untap uvniche/airtraffic
+brew uninstall kattaavaneeshrao/airtraffic/airtraffic
+brew untap kattaavaneeshrao/airtraffic
 ```
 
 ## License

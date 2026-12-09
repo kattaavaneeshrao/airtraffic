@@ -1,7 +1,7 @@
 class Airtraffic < Formula
   desc "Track per-app network data usage on macOS"
-  homepage "https://github.com/uvniche/airtraffic"
-  url "https://github.com/uvniche/airtraffic/releases/download/rolling/airtraffic-macos-universal.tar.gz"
+  homepage "https://github.com/kattaavaneeshrao/airtraffic"
+  url "https://github.com/kattaavaneeshrao/airtraffic/releases/download/rolling/airtraffic-macos-universal.tar.gz"
   version "1.0.0"
   sha256 "55718e14563f46050db19c5ee93c1892820d0e0c60922c798bb21a73c951f083"
   license "MIT"
